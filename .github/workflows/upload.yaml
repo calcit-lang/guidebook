@@ -25,21 +25,23 @@ jobs:
         corepack prepare yarn@4.12.0 --activate
         yarn --version
 
-    - uses: calcit-lang/setup-calcit@4a5130ea981278fd4f624f2c2cf64e6776742c01 # v1.5.1
+    - uses: calcit-lang/setup-calcit@aab12ef8046e89eeb59e1b1d78b3b84c5fde903d # v1.5.2
       with:
-        version: "0.44.0"
+        deps-file: deps.cirru
         tools: calcit,caps
+        caps-version: "0.1.2"
 
     - name: "install modules"
       run: |
         yarn install --immutable
-        caps --ci
+        caps --strict --ci
+        caps verify --toolchain
 
     - name: "validate snapshot"
       run: |
         calcit calcit.cirru edit format
         git diff --exit-code -- calcit.cirru
-        calcit calcit.cirru --check-only
+        calcit calcit.cirru --check-only --all-defs
         calcit calcit.cirru fix --workflow strict --verify
 
     - name: "compile to js"
