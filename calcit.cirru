@@ -150,12 +150,8 @@
         :code $ quote $ ns app.schema
           :require $ docs-workflow.schema :refer $ DocNode
     'app.types $ %{} 'FileEntry
-      :defs $ {}
-        'Op $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defenum Op (:states List Dynamic) (:hydrate-storage docs-workflow.schema/Store)
-          :examples $ []
-          :schema $ quote EnumDef
-        'SiteConfig $ %{} 'CodeEntry (:doc |)
+      :defs $ {} $ 'SiteConfig
+        %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct SiteConfig (:storage-key String)
           :examples $ []
           :schema $ quote StructDef
