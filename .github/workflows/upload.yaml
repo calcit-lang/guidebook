@@ -25,7 +25,7 @@ jobs:
         corepack prepare yarn@4.12.0 --activate
         yarn --version
 
-    - uses: calcit-lang/setup-calcit@aab12ef8046e89eeb59e1b1d78b3b84c5fde903d # v1.5.2
+    - uses: calcit-lang/setup-calcit@v1.5.2
       with:
         deps-file: deps.cirru
         tools: calcit,caps
