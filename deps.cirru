@@ -1,11 +1,11 @@
 
-{} (:calcit-version |0.62.0-rc.1)
+{} (:calcit-version |0.63.0)
   :version |0.0.5
-  :dependencies $ {} (|Respo/alerts.calcit |0.14.23)
-    |Respo/reel.calcit |0.11.22
-    |Respo/respo-markdown.calcit |0.9.19
-    |Respo/respo-router.calcit |0.12.30
-    |Respo/respo-ui.calcit |0.16.16
-    |Respo/respo.calcit |0.20.14
-    |calcit-lang/docs-workflow |0.1.8
-    |calcit-lang/js-ffi |0.2.45
+  :dependencies $ {} (|Respo/alerts.calcit |0.14.25)
+    |Respo/reel.calcit |0.11.24
+    |Respo/respo-markdown.calcit |0.9.21
+    |Respo/respo-router.calcit |0.12.32
+    |Respo/respo-ui.calcit |0.16.18
+    |Respo/respo.calcit |0.20.16
+    |calcit-lang/docs-workflow |0.1.10
+    |calcit-lang/js-ffi |0.2.47
