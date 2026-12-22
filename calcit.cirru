@@ -3,40 +3,35 @@
   :about "|Machine-generated snapshot. Do not edit directly — changes will be overwritten. Use `calcit query` to inspect and `calcit edit`/`calcit tree` to modify. Run `calcit docs agents --contract` before mutations; use `--full` for first orientation or changed contract digest. Manual edits must follow format and schema conventions, then run `calcit edit format`."
   :package |app
   :entries $ {} $ :default
-    {} (:description |) (:init-fn 'app.main/main!) (:mode :js) (:reload-fn 'app.main/reload!) (:target :browser)
-      :feature-policy $ {}
+    {} (:init-fn 'app.main/main!) (:mode :js) (:reload-fn 'app.main/reload!) (:target :browser)
       :modules $ [] |respo.calcit/ |respo-ui.calcit/ |respo-markdown.calcit/ |reel.calcit/ |respo-router.calcit/ |alerts.calcit/ |docs-workflow/ |js-ffi/
       :type-slots $ {} $ :dispatch-op 'docs-workflow.schema/Op
   :files $ {}
     'app.config $ %{} 'FileEntry
       :defs $ {}
-        'dev? $ %{} 'CodeEntry (:doc |)
+        'dev? $ %{} 'CodeEntry
           :code $ quote $ def dev?
             = |dev $ .unwrap-or (get-env |mode) |release
-          :examples $ []
           :schema $ quote Bool
-        'site $ %{} 'CodeEntry (:doc |)
+        'site $ %{} 'CodeEntry
           :code $ quote $ def site (app.types/SiteConfig :storage-key |workflow)
-          :examples $ []
           :schema $ quote app.types/SiteConfig
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.config
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.config
     'app.main $ %{} 'FileEntry
       :defs $ {}
-        '*reel $ %{} 'CodeEntry (:doc |)
+        '*reel $ %{} 'CodeEntry
           :code $ quote $ defref *reel (typed/new-reel schema/store)
-          :examples $ []
           :schema $ quote $ Ref (typed/State docs-workflow.schema/Op docs-workflow.schema/Store)
-        'dispatch! $ %{} 'CodeEntry (:doc |)
+        'dispatch! $ %{} 'CodeEntry
           :code $ quote $ defn dispatch! (op)
             when config/dev? $ println |Dispatch: op
             reset! *reel $ typed/record-op updater @*reel op (generate-id!)
               :timestamp $ shared/date-now-snapshot
             render-app!
             , &unit
-          :examples $ []
           :schema $ quote $ Fn docs-workflow.schema/Op (-> Unit) (:features :io :js-ffi :state)
-        'main! $ %{} 'CodeEntry (:doc |)
+        'main! $ %{} 'CodeEntry
           :code $ quote $ defn main! () (register-languages!)
             println "|Running mode:" $ if config/dev? |dev |release
             if config/dev? $ calcit.js/load-console-formatter!
@@ -44,27 +39,23 @@
             listen-devtools! |a on-control!
             browser/set-interval! persist-storage! 60000
             println "|App started."
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'mount-target $ %{} 'CodeEntry (:doc |)
+        'mount-target $ %{} 'CodeEntry
           :code $ quote $ def mount-target
             (browser/query-selector |.app) .unwrap
-          :examples $ []
           :schema $ quote browser/DomElementHost
-        'on-control! $ %{} 'CodeEntry (:doc |)
+        'on-control! $ %{} 'CodeEntry
           :code $ quote $ defn on-control! (control)
             reset! *reel $ typed/apply-control updater @*reel control
             render-app!
             , &unit
-          :examples $ []
           :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :state)
-        'persist-storage! $ %{} 'CodeEntry (:doc |)
+        'persist-storage! $ %{} 'CodeEntry
           :code $ quote $ defn persist-storage! ()
             browser/storage-set! (:storage-key config/site)
               format-cirru-edn $ :store @*reel
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi :state)
-        'reload! $ %{} 'CodeEntry (:doc |)
+        'reload! $ %{} 'CodeEntry
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
               do (clear-cache!)
@@ -75,9 +66,8 @@
               (js-cast hud! (Fn String JsObject (-> Unit) (:features :js-ffi)))
                 , |error build-errors
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'render-app! $ %{} 'CodeEntry (:doc |)
+        'render-app! $ %{} 'CodeEntry
           :code $ quote $ defn render-app! ()
             match (browser/query-selector |.app)
               (:some element)
@@ -85,27 +75,25 @@
                   fn () $ comp-container @*reel schema/docs on-control!
                   , dispatch!
               (:none) (raise |Missing_app_mount_element)
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.main
-          :require
-            respo.core :refer $ render-with! clear-cache!
-            respo.ffi.browser :refer $ narrow-element
-            docs-workflow.comp.container :refer $ comp-container
-            docs-workflow.updater :refer $ updater
-            app.schema :as schema
-            app.config :as config
-            |./calcit.build-errors :default build-errors
-            |bottom-tip :default hud!
-            docs-workflow.config :refer $ register-languages!
-            reel.typed :as typed
-            reel.util :refer $ listen-devtools!
-            js-ffi.browser :as browser
-            js-ffi.shared :as shared
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.main $ :require
+          respo.core :refer $ render-with! clear-cache!
+          respo.ffi.browser :refer $ narrow-element
+          docs-workflow.comp.container :refer $ comp-container
+          docs-workflow.updater :refer $ updater
+          app.schema :as schema
+          app.config :as config
+          |./calcit.build-errors :default build-errors
+          |bottom-tip :default hud!
+          docs-workflow.config :refer $ register-languages!
+          reel.typed :as typed
+          reel.util :refer $ listen-devtools!
+          js-ffi.browser :as browser
+          js-ffi.shared :as shared
     'app.schema $ %{} 'FileEntry
       :defs $ {}
-        'docs $ %{} 'CodeEntry (:doc |)
+        'docs $ %{} 'CodeEntry
           :code $ quote $ def docs
             []
               docs-workflow.schema/DocNode :title |Introduction :key :intro :content (load-doc |intro.md) :children $ []
@@ -135,28 +123,24 @@
                 docs-workflow.schema/DocNode :title |Polymorphism :key :polymorphism :content (load-doc |features/polymorphism.md) :children $ []
               docs-workflow.schema/DocNode :title "|Structural Editor" :key :structural-editor :content (load-doc |structural-editor.md) :children $ []
               docs-workflow.schema/DocNode :title |Ecosystem :key :ecosystem :content (load-doc |ecosystem.md) :children $ []
-          :examples $ []
           :schema $ quote $ List DocNode
-        'load-doc $ %{} 'CodeEntry (:doc |)
+        'load-doc $ %{} 'CodeEntry
           :code $ quote $ defmacro load-doc (filename)
             quasiquote $ include-text $ ~ (str |docs/ filename)
-          :examples $ []
           :schema $ quote $ Macro (Expr String)
             -> $ Expr String
             :capabilities :fs-read
-        'store $ %{} 'CodeEntry (:doc |)
+        'store $ %{} 'CodeEntry
           :code $ quote $ def store
             docs-workflow.schema/Store :states $ {} $ :cursor ([])
-          :examples $ []
           :schema $ quote docs-workflow.schema/Store
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.schema
-          :require $ docs-workflow.schema :refer $ DocNode
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.schema $ :require
+          docs-workflow.schema :refer $ DocNode
     'app.types $ %{} 'FileEntry
       :defs $ {} $ 'SiteConfig
-        %{} 'CodeEntry (:doc |)
+        %{} 'CodeEntry
           :code $ quote $ defstruct SiteConfig (:storage-key String)
-          :examples $ []
           :schema $ quote StructDef
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns app.types
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.types
