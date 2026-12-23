@@ -1,360 +1,154 @@
-# Quick Reference
+# Calcit 速查手册 (Quick Reference)
 
-This page provides a quick overview of key Calcit concepts and commands for rapid lookup.
+本页汇总 Calcit `0.78.0` 高频 CLI 命令、核心语法、静态类型系统、名义数据结构、集合方法、受检编解码以及跨后端脚本与 FFI 原语。
 
-## Installation & Setup
+## 1. CLI 核心命令
 
 ```bash
-# Install Rust first
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+# 直接运行与监听热重载（默认单次运行，-w 开启监听）
+calcit
+calcit -w --reload-fn app.main/reload!
+calcit -q calcit.cirru -- --env prod
 
-# Install Calcit
-cargo install calcit
+# 单文件可执行 Snapshot 脚本（带 #!/usr/bin/env -S calcit --script shebang）
+calcit init --script tool.cirru
+./tool.cirru --input data.edn
+calcit --script tool.cirru -- --help
 
-# Test installation
-calcit eval "echo |done"
+# 代码片段求值与项目上下文挂载
+calcit -q eval 'assert= 3 (&+ 1 2)'
+calcit eval --dep ./ 'app.main/helper 42'
+
+# 严格静态检查与定义级 :tests 测试回放
+calcit --check-only --all-defs --include-tests
+calcit --check-only --all-defs --root-cause-only --include-schemas
+calcit test --require-match
+
+# 代码生成：Typed Core JS / Perceus WASM & WASI 0.3.1 Component
+calcit js --emit-path dist/
+calcit wasi calcit.cirru --emit-path target/wasi-cli
+calcit wasm calcit.cirru --emit-path target/wasm-core
+
+# 结构化查询、编辑、格式化与离线文档
+calcit docs agents --contract
+calcit query defs app.main --signatures
+calcit query context app.main/main! --format edn
+calcit tree show app.main/main!
+calcit edit format
+calcit docs search "format-cirru-edn-as"
 ```
 
-## Core Commands
+Markdown 代码块校验（`calcit docs check-md`）与模式说明见 [CLI Options](./run/cli-options.md#markdown-code-checking)。
 
-- `calcit` - Run Calcit program (default: `calcit.cirru`)
-- `calcit eval "code"` - Evaluate code snippet
-- `calcit js` - Generate JavaScript
-- `calcit ir` - Generate IR representation
-- `calcit query ...` - Query definitions/usages/search
-- `calcit docs ...` - Read/search guidebook docs
-- `calcit libs ...` - Search/read library docs
-- MCP integration - use the current Calcit tooling and editor integrations
-
-### CLI Options
-
-- `--watch` / `-w` - Watch files and rerun/rebuild on changes
-- Direct execution runs once by default; use `-w` or `--watch` for watching
-- `--disable-stack` - Disable stack trace for errors
-- `--skip-arity-check` - Skip arity check in JS codegen
-- `--emit-path <path>` - Specify output path for JS (default: `js-out/`)
-- `--init-fn <fn>` - Specify main function
-- `--reload-fn <fn>` - Specify reload function for hot reloading
-- `--entry <entry>` - Use config entry
-- `--reload-libs` - Force reload libs data during hot reload
-- `--watch-dir <path>` - Watch assets changes
-
-### Markdown Checking
-
-- See [CLI Options](./run/cli-options.md#markdown-code-checking) for `check-md` usage and mode guidance.
-
-### Docs Navigation (Fast)
-
-- `calcit docs list` - list available chapters
-- `calcit docs read <file>` - list headings in one chapter
-- `calcit docs read <file> <keyword...>` - fuzzy jump by heading keywords
-- `calcit docs read-lines <file> -s <start> -n <lines>` - precise line-range reading
-- `calcit docs search <keyword>` - global keyword search
-
-## Data Types
-
-- **Numbers**: `1`, `3.14`
-- **Strings**: `|text`, `"|with spaces"`, `"\"escaped"`
-- **Tags**: `:keyword` (interned identity values for keys and protocol labels)
-- **Lists**: `[] 1 2 3`
-- **HashMaps**: `{} (:a 1) (:b 2)`
-- **HashSets**: `#{} :a :b :c`
-- **Tuples**: `:: :tag 1 2` - tagged unions with class support
-- **Records**: `%{} RecordName (:key1 val1) (:key2 val2)`, similar to structs
-- **Structs**: `defstruct Point (:x :number) (:y :number)` - record type definitions
-- **Enums**: `defenum Result (:ok ..) (:err :string)` - sum types
-- **Refs/Atoms**: `atom 0` - mutable references
-- **Buffers**: `&buffer 0x01 0x02` - binary data
-
-## Basic Syntax
-
-```cirru
-; Function definition
-defn add (a b)
-  + a b
-```
-
-```cirru
-; Conditional
-let ((x 1))
-  if (> x 0) |positive |negative
-```
-
-```cirru
-; Let binding
-let
-    a 1
-    b 2
-  + a b
-```
-
-```cirru
-; Thread macro
--> (range 10)
-  filter $ fn (x) (> x 5)
-  map inc
-```
-
-## Type Annotations
+## 2. 基础语法、函数签名（`fn-type`）与尾递归
 
 ```cirru
 let
-    ; Local function with type annotations
-    add $ fn (a b)
-      hint-fn $ {} (:args ([] :number :number)) (:return :number)
-      + a b
-    ; Local variadic function
-    sum $ fn (& xs)
-      hint-fn $ {} (:rest :number) (:return :number)
-      apply + xs
-    ; Struct definition
-    User $ defstruct User (:name :string) (:age :number) (:email :string)
-    x 42
-  ; Type assertion (composable check, returns original value)
-  assert-type x :number
-  [] (add 3 4) (sum 1 2 3) x
+    double $ fn (x)
+      fn-type $ Fn Number $ -> Number
+      &* x 2
+    sum-even $ fn (n)
+      fn-type $ Fn Number $ -> Number
+      -> (range n)
+        .filter $ fn (x)
+          = 0 $ &number:rem x 2
+        .map double
+        .fold 0 &+
+    fact $ fn (n)
+      fn-type $ Fn Number $ -> Number
+      loop
+          k n
+          acc 1
+        if (<= k 1) acc $ recur (&- k 1) (&* acc k)
+  assert= 12 $ sum-even 6
+  assert= 120 $ fact 5
 ```
 
-Namespace-level definitions use `:schema`, for example:
+## 3. 类型系统、名义结构与效应标注
+
+| 类别 | 写法示例 | 说明 |
+| --- | --- | --- |
+| 基础与精确宽度标量 | `Bool`、`Number`、`Int32`、`UInt16`、`Float64`、`String`、`Tag`、`Buffer`、`Unit` | 无返回值使用 `Unit`（值 `&unit`），缺失值使用 `Option T` |
+| 名义与复合容器 | `Endpoint`、`Option String`、`Result User String`、`List T`、`BufList T`、`Map Tag Number`、`Set Tag`、`Tuple Tag Number` | 名义类型统一在命名空间顶层以 `defstruct`、`defenum`、`defunion` 声明，使用直接构造器 |
+| 函数、泛型与 Trait 约束 | `Fn (List T) (Fn T (-> U)) (-> (List U)) (:generics T U) (:where (T ToString))` | 顶层定义写在 `:schema`，局部匿名函数使用 `fn-type`；可选尾参数声明为 `Option T` |
+| 多态擦除与效应边界 | `(Dyn ToString)`、`Any`、`(:features :state :io :js-ffi :pass)`、`(:open :decode)` | 显式追踪可变状态、宿主 I/O、JS 互操作及受审开放解码边界 |
 
 ```cirru
-defn add (a b)
-  + a b
+defstruct Endpoint (:host String) (:port Number 8080) (:tls? Bool false)
+  :token $ Option String
+
+defenum Health (:up Number) (:down String)
+
+let
+    ep $ Endpoint :host |127.0.0.1 :token $ Some |secret
+    ep2 $ struct-with ep (:port 443) (:tls? true)
+    check $ fn (h)
+      fn-type $ Fn Health $ -> (Result Number String)
+      match h
+        (:up latency) (Result :ok latency)
+        (:down reason) (Result :err reason)
+  assert= 443 $ :port ep2
+  assert= (Option :some |secret) (:token ep2)
+  assert= 15 $ .unwrap-or
+    check $ Health :up 15
+    , -1
 ```
 
-`:schema` can be attached separately:
+## 4. 不可变集合、字符串与引用操作
 
-```cirru
-:: :fn $ {} (:args $ [] :number :number) (:return :number)
-```
-
-### Built-in Types
-
-- `:number`, `:string`, `:bool`, `:nil`, `:dynamic`
-- `:list`, `:map`, `:set`, `:record`, `:fn`, `:tuple`
-- `:dynamic` - wildcard type (default when no annotation)
-- Generic types (Cirru style):
+| 类型 | 构造 | 常用读取与判断 | 常用转换与更新 |
+| --- | --- | --- | --- |
+| `List T` | `[] 1 2`、`range 5` | `.get i`、`.first`、`.last`、`.len`、`.empty?`、`.includes? v` | `.append v`、`prepend`、`assoc`、`.concat`、`.map`、`.filter`、`filter-map`、`.find-map`、`.chunks`、`.zip`、`.enumerate`、`.distinct`、`.fold`、`sort` |
+| `Map K V` | `{} (:a 1)` | `.get k`、`.get-or k d`、`.contains-key? k`、`.len` | `.assoc k v`、`.dissoc k`、`merge`、`.merge-with`、`.map-values`、`.filter-values`、`.pick`、`.omit`、`filter-map-kv`、`keys` |
+| `Set T` | `#{} :a :b` | `.includes? v`、`.len`、`.subset?`、`.superset?`、`.disjoint?` | `.include v`、`.exclude v`、`union`、`intersection`、`difference`、`.symmetric-difference` |
+| `String` | `\|text`、`"\|a b"` | `.len`、`.includes? sub`、`.find-index sub`、`starts-with?`、`ends-with?` | `str`、`.trim`、`.split`、`.split-once`、`.repeat`、`.strip-prefix`、`.strip-suffix`、`&str:slice`、`&str:replace`、`parse-float` |
+| `Ref T` | `atom v`、`defref` | `deref r`（或 `@r`） | `reset! r v`、`swap! r f` |
 
 ```cirru
 let
-    t1 $ :: :list :number
-    t2 $ :: :map :string
-    t3 $ :: :fn $ {}
-      :args $ [] :number
-      :return :string
-  [] t1 t2 t3
+    xs $ .append ([] 1 2 2 3) 4
+    m $ ->
+      {} (:a 1) (:b 2) (:c 3)
+      .pick $ [] :a :c
+      .map-values $ fn (v) (&* v 10)
+    s $ .symmetric-difference (#{} :x :y) (#{} :y :z)
+  assert= ([] 1 2 3 4) (.distinct xs)
+  assert=
+    {} (:a 10) (:c 30)
+    , m
+  assert= (#{} :x :z) s
 ```
 
-### Static Checks (Compile-time)
+## 5. Cirru EDN 与 JSON 类型化编解码
 
-- **Arity checking**: Function call argument count validation
-- **Record field checking**: Validates field names in record access
-- **Tuple index bounds**: Ensures tuple indices are valid
-- **Enum tag matching**: Validates tags in `&case` and `&extract-case`
-- **Method validation**: Checks method names and class types
-- **Recur arity**: Validates recur argument count matches function params
+- **静态 Cirru EDN 一步往返**：`format-cirru-edn-as val T` 输出无 `%` 前缀的 `{}` / `::` / `(buf cafe01)` 标准单行 EDN，`try-parse-cirru-edn-as text T` 同时宽读静态写法与历史 `%{}` / `%::` 存档。
+- **封闭外部值与动态解码**：未知结构文本使用 `edn:parse`（`Result EdnValue String`）或 `json:parse`（`Result JsonValue String`），再经 `try-decode-map-as` 解码为名义 `defstruct` / `defenum`。
+- **强类型 JSON 一步往返**：`format-json-as val T` 与 `try-parse-json-as text T`。
 
-### Method & Access Syntax
+```cirru
+defenum JobState (:queued) (:done Number)
 
-- Method call: `.map xs inc` (or shorthand `xs.map inc`)
-- Tag access (map key): prefer `obj.:name` over legacy `(:name obj)`
-- Trait/impl declarations prefer dot method keys like `.foo`; legacy tag keys like `:foo` remain compatible but emit a default warning in `deftrait`/`defimpl`
+defstruct JobRecord (:id String) (:state JobState) (:digest Buffer)
 
-## File Structure
+let
+    rec $ JobRecord :id |build-1 :state (JobState :done 42) :digest $ &buffer 0xca 0xfe 0x01
+    edn-wire $ format-cirru-edn-as rec JobRecord
+    json-list $ format-json-as ([] 10 20) (List Number)
+  assert= "|{} (:digest (buf cafe01)) (:id |build-1) (:state (:: :done 42))" edn-wire
+  assert= (Result :ok rec) (try-parse-cirru-edn-as edn-wire JobRecord)
+  assert=
+    Result :ok $ [] 10 20
+    try-parse-json-as json-list $ List Number
+```
 
-- `calcit.cirru` - Editor snapshot (source for structural editing)
-- `calcit.cirru` - Runtime format (compiled, `calcit` command actually uses this)
-- `deps.cirru` - Dependencies
-- Hot reload is enabled explicitly with `-w` or `--watch`
+## 6. 脚本宿主原语与跨后端 FFI 入口
 
-## Common Functions
+- **三端脚本与 CLI 原语（Native / JS / WASI 0.3）**：`get-args`、`get-env`、`env-map`、`cwd`、`stdin-tty?`、`stdout-tty?`、`read-stdin-line`、`read-stdin-text`、`println` / `eprintln`、`quit!`、`unix-time-ms`、`monotonic-time-ms`、`wait-ms`、`secure-random-bytes` 以及 `FsPath`（`.read-text`、`.write-text!`、`.read-bytes`、`.write-bytes!`、`.read-dir`、`.walk-dir`）。
+- **JavaScript FFI（`:features :js-ffi`）**：`defexternal`、`defexternal-union`、`js-cast` / `try-js-cast`、`to-js-dict`（配合 `calcit.core/JsDictScalar`）、`JsPromise T` + `calcit.js/js-await`、`try-js`、`JsNullish T` + `js-nullish->option`。
+- **WASM / WASI Component 与 Native FFI**：WIT 组件边界使用 `defwasm-import` / `defwasm-export`；Native Rust 动态库边界使用 `&call-dylib-edn` 与异步 `NativeAsyncCapability`（`&call-dylib-edn-fn` / `ffi:task`）。
 
-### Math
+## 限制
 
-- `+`, `-`, `*`, `/` - arithmetic (variadic)
-- `&+`, `&-`, `&*`, `&/` - binary arithmetic
-- `inc`, `dec` - increment/decrement
-- `pow`, `sqrt`, `round`, `floor`, `ceil`
-- `sin`, `cos` - trigonometric functions
-- `&max`, `&min` - binary min/max
-- `&number:fract` - fractional part
-- `&number:rem` - remainder
-- `&number:format` - format number
-- `bit-shl`, `bit-shr`, `bit-and`, `bit-or`, `bit-xor`, `bit-not`
-
-### List Operations
-
-- `[]` - create list
-- `append`, `prepend` - add elements
-- `concat` - concatenate lists
-- `nth`, `first`, `rest`, `last` - access elements
-- `count`, `empty?` - list properties
-- `slice` - extract sublist
-- `reverse` - reverse list
-- `sort`, `sort-by` - sorting
-- `map`, `filter`, `reduce` - functional operations
-- `foldl`, `foldl-shortcut`, `foldr-shortcut` - folding
-- `range` - generate number range
-- `take`, `drop` - slice operations
-- `distinct` - remove duplicates
-- `&list:contains?`, `&list:includes?` - membership tests
-
-### Map Operations
-
-- `{}` or `&{}` - create map
-- `&map:get` - get value by key
-- `&map:assoc`, `&map:dissoc` - add/remove entries
-- `&map:merge` - merge maps
-- `&map:contains?`, `&map:includes?` - key membership
-- `keys`, `vals` - extract keys/values
-- `to-pairs`, `pairs-map` - convert to/from pairs
-- `&map:filter`, `&map:filter-kv` - filter entries
-- `&map:common-keys`, `&map:diff-keys` - key operations
-
-### Set Operations
-
-- `#{}` - create set
-- `include`, `exclude` - add/remove elements
-- `union`, `difference`, `intersection` - set operations
-- `&set:includes?` - membership test
-- `&set:to-list` - convert to list
-
-### String Operations
-
-- `str` - concatenate to string
-- `str-spaced` - join with spaces
-- `&str:concat` - binary concatenation
-- `trim`, `split`, `split-lines` - string manipulation
-- `starts-with?`, `ends-with?` - prefix/suffix tests
-- `&str:slice` - extract substring
-- `&str:replace` - replace substring
-- `&str:find-index` - find position
-- `&str:contains?`, `&str:includes?` - substring tests
-- `&str:pad-left`, `&str:pad-right` - padding
-- `parse-float` - parse number from string
-- `get-char-code`, `char-from-code` - character operations
-- `&str:escape` - escape string
-
-### Tuple Operations
-
-- `::` - create tuple (shorthand)
-- `%::` - create tuple with class
-- `&tuple:nth` - access element by index
-- `&tuple:assoc` - update element
-- `&tuple:count` - get element count
-- `&tuple:class` - get class
-- `&tuple:params` - get parameters
-- `&tuple:enum` - get enum tag
-- `&tuple:with-class` - change class
-
-### Record Operations
-
-- `defstruct` - define a struct type with typed fields
-- `%{}` - create a record instance from a struct
-- `%{}?` - create a partial record (unset fields default to nil)
-- `&%{}` - low-level record constructor (flat key-value pairs, no type check)
-- `record-with` - update multiple fields, returns new record
-- `&record:get` - get field value
-- `&record:assoc` - set field value (low-level)
-- `&record:struct` - get the struct definition the record was created from
-- `&record:matches?` - type check
-- `&record:from-map` - convert from map
-- `&record:to-map` - convert to map
-- `&record:get-name` - get tag name of the record's struct
-- `record?`, `struct?` - predicates
-
-### Struct & Enum Operations
-
-- `defstruct` - define struct type
-- `defenum` - define enum type
-- `&struct::new`, `&enum::new` - create instances
-- `struct?`, `enum?` - predicates
-- `&tuple:enum-has-variant?` - check variant
-- `&tuple:enum-variant-arity` - get variant arity
-- `tag-match` - pattern matching on enums
-
-## Traits & Methods
-
-- `deftrait` - define a trait (method set + type signatures)
-- `defimpl` - define an impl record for a trait: `defimpl ImplName Trait ...`
-- `impl-traits` - attach impl records to a struct/enum definition (user impls: later impls override earlier ones for same method name)
-- `.method` - normal method dispatch
-- `&trait-call` - explicit trait method call: `&trait-call Trait :method receiver & args`
-- `&methods-of` - list runtime-available methods (strings including leading dot)
-- `&inspect-methods` - print impl/method resolution to stderr, returns the value unchanged
-- `assert-traits` - runtime check that a value implements a trait, returns the value unchanged
-
-### Ref/Atom Operations
-
-- `atom` - create atom
-- `&atom:deref` or `deref` - read value
-- `reset!` - set value
-- `swap!` - update with function
-- `add-watch`, `remove-watch` - observe changes
-- `ref?` - predicate
-
-### Type Predicates
-
-- `nil?`, `some?` - nil checks
-- `number?`, `string?`, `tag?`, `symbol?`
-- `list?`, `map?`, `set?`, `tuple?`
-- `record?`, `struct?`, `enum?`, `ref?`
-- `fn?`, `macro?`
-
-### Control Flow
-
-- `if` - conditional
-- `when`, `when-not` - single-branch conditionals
-- `cond` - multi-way conditional
-- `case` - pattern matching on values
-- `&case` - internal case macro
-- `tag-match` - enum/tuple pattern matching
-- `record-match` - record pattern matching
-- `list-match` - list destructuring match
-- `field-match` - map field matching
-
-### Threading Macros
-
-- `->` - thread first
-- `->>` - thread last
-- `->%` - thread with `%` placeholder
-- `%<-` - reverse thread
-
-### Other Macros
-
-- `let` - local bindings
-- `defn` - define function
-- `defmacro` - define macro
-- `fn` - anonymous function
-- `quote`, `quasiquote` - code as data
-- `macroexpand`, `macroexpand-all` - debug macros
-- `assert`, `assert=` - assertions
-- `&doseq` - side-effect iteration
-- `for` - list comprehension
-
-### Meta Operations
-
-- `type-of` - get type tag
-- `turn-string`, `turn-symbol`, `turn-tag` - type conversion
-- `identical?` - reference equality
-- `recur` - tail recursion
-- `generate-id!` - unique ID generation
-- `cpu-time` - timing
-- `&get-os`, `&get-calcit-backend` - environment info
-
-### EDN/Data Operations
-
-- `parse-cirru-edn`, `format-cirru-edn` - EDN serialization
-- `parse-cirru`, `format-cirru` - Cirru syntax
-- `&data-to-code` - convert data to code
-- `pr-str` - print to string
-
-### Effects/IO
-
-- `echo`, `println` - output
-- `read-file`, `write-file` - file operations
-- `get-env` - environment variables
-- `raise` - throw error
-- `quit!` - exit program
-
-For detailed information, see the specific documentation files in the table of contents.
+- 用户代码禁止书写 `Nil` 类型注解、裸 `nil` 表达式、动态 `%{}` / `%::` 构造及用户侧 `defn` / `fn` 变长参数 `& args`。
+- `format-cirru-edn-as` 与 `try-parse-cirru-edn-as` 不支持序列化可变引用 `Ref`（`atom`），持久化时应先解引用为纯值类型并在加载边界重新包装。
+- `calcit wasm` 与 `calcit wasi` 要求入口可达定义全部通过 Static Core 闭合类型审计。
