@@ -129,7 +129,6 @@
             quasiquote $ include-text $ ~ (str |docs/ filename)
           :schema $ quote $ Macro (Expr String)
             -> $ Expr String
-            :capabilities :fs-read
         'store $ %{} 'CodeEntry
           :code $ quote $ def store
             docs-workflow.schema/Store :states $ {} $ :cursor ([])
