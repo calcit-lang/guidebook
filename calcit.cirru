@@ -40,10 +40,6 @@
             browser/set-interval! persist-storage! 60000
             println "|App started."
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'mount-target $ %{} 'CodeEntry
-          :code $ quote $ def mount-target
-            (browser/query-selector |.app) .unwrap
-          :schema $ quote browser/DomElementHost
         'on-control! $ %{} 'CodeEntry
           :code $ quote $ defn on-control! (control)
             reset! *reel $ typed/apply-control updater @*reel control
@@ -121,6 +117,7 @@
                 docs-workflow.schema/DocNode :title "|js interop" :key :js-interop :content (load-doc |features/js-interop.md) :children $ []
                 docs-workflow.schema/DocNode :title |Imports :key :imports :content (load-doc |features/imports.md) :children $ []
                 docs-workflow.schema/DocNode :title |Polymorphism :key :polymorphism :content (load-doc |features/polymorphism.md) :children $ []
+                docs-workflow.schema/DocNode :title "|强类型、多态与 Typed JS FFI" :key :strong-typing-and-ffi :content (load-doc |features/strong-typing-and-ffi.md) :children $ []
               docs-workflow.schema/DocNode :title "|Structural Editor" :key :structural-editor :content (load-doc |structural-editor.md) :children $ []
               docs-workflow.schema/DocNode :title |Ecosystem :key :ecosystem :content (load-doc |ecosystem.md) :children $ []
           :schema $ quote $ List DocNode

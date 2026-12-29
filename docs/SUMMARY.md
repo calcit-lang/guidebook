@@ -39,6 +39,7 @@
   - [Polymorphism](features/polymorphism.md)
   - [Traits](features/traits.md)
   - [Static Analysis](features/static-analysis.md)
+  - [强类型、多态与 Typed JS FFI](features/strong-typing-and-ffi.md)
   - [Common Patterns](features/common-patterns.md)
 - [Structural Editor](structural-editor.md)
 - [Ecosystem](ecosystem.md)
