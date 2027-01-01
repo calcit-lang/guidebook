@@ -1,6 +1,6 @@
 # Calcit 速查手册 (Quick Reference)
 
-本页汇总 Calcit `0.78.0` 高频 CLI 命令、核心语法、静态类型系统、名义数据结构、集合方法、受检编解码以及跨后端脚本与 FFI 原语。
+本页汇总 Calcit `0.85.0` 高频 CLI 命令、核心语法、静态类型系统、名义数据结构、集合方法、受检编解码以及跨后端脚本与 FFI 原语。
 
 ## 1. CLI 核心命令
 
@@ -40,26 +40,38 @@ calcit docs search "format-cirru-edn-as"
 
 Markdown 代码块校验（`calcit docs check-md`）与模式说明见 [CLI Options](./run/cli-options.md#markdown-code-checking)。
 
-## 2. 基础语法、函数签名（`:schema` / `the`）与尾递归
+## 2. 基础语法、泛型 `the`、解构、纯归约与尾递归
+
+`0.85.0` 统一了闭包与泛型标注 `(the (Fn ... (:generics ...)) $ fn ...)`，在 `let` / `fn` 中原生支持元组/列表 `([] ...)` 与结构体 `({} ...)` 解构，并提供编译期展开为尾递归的纯归约推导宏 `for-fold` 与 `for-list`：
 
 ```cirru
+defstruct Point (:x Number) (:y Number)
+
 let
     double $ the (Fn Number (-> Number))
       fn (x) (&* x 2)
-    sum-even $ the (Fn Number (-> Number))
-      fn (n)
-        -> (range n)
-          .filter $ fn (x)
-            = 0 $ &number:rem x 2
-          .map double
-          .fold 0 &+
+    identity-fn $ the (Fn T (-> T) (:generics T))
+      fn (x) x
+    ([] a b) ([] 10 20)
+    ({} x y) (Point :x 3 :y 4)
+    manhattan $ the (Fn Point (-> Number))
+      fn (({} x y)) (&+ x y)
+    sum-even $ for-fold (acc 0) ((i (:range 0 6)) (:when (= 0 (&number:rem i 2))))
+      &+ acc (double i)
+    squares $ for-list ((i (:range 1 5)))
+      &* i i
     fact $ the (Fn Number (-> Number))
       fn (n)
         loop
             k n
             acc 1
           if (<= k 1) acc $ recur (&- k 1) (&* acc k)
-  assert= 12 $ sum-even 6
+  assert= |ok (identity-fn |ok)
+  assert= 30 (&+ a b)
+  assert= 7 (&+ x y)
+  assert= 7 (manhattan (Point :x 3 :y 4))
+  assert= 12 sum-even
+  assert= ([] 1 4 9 16) squares
   assert= 120 $ fact 5
 ```
 
@@ -76,7 +88,7 @@ let
 defstruct Endpoint (:host String) (:port Number 8080) (:tls? Bool false)
   :token $ Option String
 
-defenum Health (:up Number) (:down String)
+defenum Health (:up (Option Number)) (:down String)
 
 let
     ep $ Endpoint :host |127.0.0.1 :token $ Some |secret
@@ -84,13 +96,19 @@ let
     check $ the (Fn Health (-> (Result Number String)))
       fn (h)
         match h
-          (:up latency) (Result :ok latency)
+          (:up (:some latency)) (:when (< latency 100)) (Result :ok latency)
+          (:up (:some _slow)) (Result :err |slow)
+          (:up (:none)) (Result :err |no-sample)
           (:down reason) (Result :err reason)
   assert= 443 $ :port ep2
   assert= (Option :some |secret) (:token ep2)
   assert= 15 $ .unwrap-or
-    check $ Health :up 15
+    check $ Health :up (Some 15)
     , -1
+  assert= (Result :err |slow)
+    check $ Health :up (Some 250)
+  assert= (Result :err |no-sample)
+    check $ Health :up None
 ```
 
 ## 4. 不可变集合、字符串与引用操作

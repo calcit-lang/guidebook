@@ -123,6 +123,83 @@ let
 | `JsWeakMapHost` | `js-ffi.shared` | JS `WeakMap` 的 `.get` / `.set` / `.has` / `.delete` |
 | `Canvas2DContextHost` | `js-ffi.browser` | HTML Canvas 2D 上下文属性（`:fill-style` / `:stroke-style` / `:line-width` 等）与绘图方法（`.save!` / `.restore!` 等） |
 
+## 5. Calcit `0.85.0` 表达力特性
+
+Calcit `0.85.0` 在不削弱静态类型与 Static Core 闭合审计的前提下，补齐了四项高频表层表达力特性：
+
+### 5.1 统一泛型闭包标注：`(the (Fn ... (:generics ...)) $ fn ...)`
+
+顶层定义通过 `:schema` 声明签名；局部闭包优先依赖双向类型推导，需要显式标注（包括携带 `:generics` 词法类型参数的泛型闭包）时，统一使用 `the` 包裹 `fn`，不再需要内嵌 `fn-type`：
+
+```cirru
+let
+    id $ the (Fn T (-> T) (:generics T))
+      fn (x) x
+    pair-with $ the (Fn A B (-> (Tuple A B)) (:generics A B))
+      fn (a b) ([] a b)
+  assert= 42 (id 42)
+  assert= |ok (id |ok)
+  assert= ([] :k 1) (pair-with :k 1)
+```
+
+### 5.2 嵌套 `match` 模式与 `(:when guard)` 守卫
+
+`match` 支持直接在分支模式中嵌套解构内部 `defenum` / `Option` / `Result`，并可在模式与分支体之间附带 `(:when pred)` 布尔守卫；带守卫的分支不会遮蔽后续无守卫兜底分支的穷尽性检查：
+
+```cirru
+defenum FetchOutcome (:ok (Option Number)) (:err String)
+
+let
+    describe $ the (Fn FetchOutcome (-> String))
+      fn (out)
+        match out
+          (:ok (:some n)) (:when (> n 10)) (str |high: n)
+          (:ok (:some n)) (str |low: n)
+          (:ok (:none)) |empty
+          (:err msg) (str |err: msg)
+  assert= |high:25 (describe (FetchOutcome :ok (Some 25)))
+  assert= |low:3 (describe (FetchOutcome :ok (Some 3)))
+  assert= |empty (describe (FetchOutcome :ok None))
+  assert= |err:timeout (describe (FetchOutcome :err |timeout))
+```
+
+### 5.3 `let` 与 `fn` 的 `[]` / `{}` 结构化解构
+
+在 `let` 绑定左侧和 `fn` 参数列表中，可以直接使用 `([] ...)` 按位置解构定长元组/列表，使用 `({} field1 field2)` 按字段名解构静态已知的 `defstruct`：
+
+```cirru
+defstruct User (:name String) (:age Number)
+
+let
+    ([] first-v second-v) ([] 10 20)
+    ({} name age) (User :name |Ada :age 36)
+    sum-pair $ the (Fn (Tuple Number Number) (-> Number))
+      fn (([] x y)) (&+ x y)
+    format-user $ the (Fn User (-> String))
+      fn (({} name age)) (str name |: age)
+  assert= 30 (&+ first-v second-v)
+  assert= |Ada:36 (str name |: age)
+  assert= 30 (sum-pair ([] 12 18))
+  assert= |Ada:36 (format-user (User :name |Ada :age 36))
+```
+
+### 5.4 纯归约与列表推导宏：`for-fold` 与 `for-list`
+
+`for-fold` 与 `for-list` 在编译期展开为不可变尾递归 `loop`/`recur` 与 `foldl`，支持单/多累加器、`(:range n)` / `(:range start end)` / `(:range start end step)`、序列迭代 `(x xs)`、`(:let ...)`、`(:when pred)`、`(:while pred)` 以及多层嵌套：
+
+```cirru
+let
+    stats $ for-fold ((sum 0) (cnt 0)) ((i (:range 1 6)) (:when (> i 2)))
+      [] (&+ sum i) (&+ cnt 1)
+    evens $ for-list ((i (:range 0 8)) (:when (= 0 (&number:rem i 2))))
+      , i
+    sums $ for-list ((x ([] 1 2)) (y ([] 10 20)))
+      &+ x y
+  assert= ([] 12 3) stats
+  assert= ([] 0 2 4 6) evens
+  assert= ([] 11 21 12 22) sums
+```
+
 ## 限制
 
 - `:external-object` trait 只描述宿主成员契约，运行时仍依赖宿主对象满足对应属性与方法签名。
