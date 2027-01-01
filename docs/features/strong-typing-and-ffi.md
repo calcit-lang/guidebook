@@ -13,12 +13,14 @@ defstruct Point (:x Number) (:y Number)
 
 defenum Shape (:circle Number) (:rect Point)
 
-defn shape-score (s)
-  fn-type $ Fn Shape $ -> Number
-  match s
-    (:circle r) (* r r)
-    (:rect pt)
-      + (:x pt) (:y pt)
+let
+    shape-score $ the (Fn Shape (-> Number))
+      fn (s)
+        match s
+          (:circle r) (* r r)
+          (:rect pt)
+            + (:x pt) (:y pt)
+  shape-score $ Shape :circle 3
 ```
 
 封闭联合 `defunion` 可直接在类型签名中使用，并在 `match` 中按成员类型分派（常见于 Respo / Quatrefoil 的 `StateValue` 与 `DispatchTarget`）：
@@ -46,11 +48,11 @@ defstruct Badge (:label String) (:impls RenderNode)
 defimpl Badge RenderNode $ .render-text $ fn (self)
   str |badge: $ :label self
 
-defn render-all (nodes)
-  fn-type $ Fn
-    List $ Dyn RenderNode
-    -> $ List String
-  map nodes $ fn (n) (.render-text n)
+let
+    render-all $ the (Fn (List (Dyn RenderNode)) (-> (List String)))
+      fn (nodes)
+        map nodes $ fn (n) (.render-text n)
+  render-all $ []
 ```
 
 ## 3. 零 `unwrap` 的 `Option` 与 `Result`
@@ -83,8 +85,8 @@ ns app.example $ :require
   respo.dom :refer $ DomElement
   respo.ffi.browser :as browser
 
+; :schema  Fn (-> DomElement) (:features :js-ffi)
 defn mount-target ()
-  fn-type $ Fn (-> DomElement) (:features :js-ffi)
   match (browser/query-selector |.app)
     (:some el) el
     (:none) (raise "|Missing .app mount target")
@@ -97,12 +99,14 @@ defn mount-target ()
 ```cirru.no-run
 ns app.example $ :require $ js-ffi.shared :refer (JsRegExpHost)
 
-defn reset-and-test! (raw text)
-  fn-type $ Fn JsObject String (-> Bool) (:features :js-ffi)
-  let
-      re $ js-cast raw JsRegExpHost
-    calcit.js/set! (.-last-index re) 0
-    .test re text
+let
+    reset-and-test! $ the (Fn JsObject String (-> Bool) (:features :js-ffi))
+      fn (raw text)
+        let
+            re $ js-cast raw JsRegExpHost
+          calcit.js/set! (.-last-index re) 0
+          .test re text
+  , reset-and-test!
 ```
 
 - 属性读取使用 `.-field`，类型化属性写入使用 `calcit.js/set! (.-field host) val`，方法调用使用 `.method`。

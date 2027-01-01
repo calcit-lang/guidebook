@@ -40,26 +40,25 @@ calcit docs search "format-cirru-edn-as"
 
 Markdown 代码块校验（`calcit docs check-md`）与模式说明见 [CLI Options](./run/cli-options.md#markdown-code-checking)。
 
-## 2. 基础语法、函数签名（`fn-type`）与尾递归
+## 2. 基础语法、函数签名（`:schema` / `the`）与尾递归
 
 ```cirru
 let
-    double $ fn (x)
-      fn-type $ Fn Number $ -> Number
-      &* x 2
-    sum-even $ fn (n)
-      fn-type $ Fn Number $ -> Number
-      -> (range n)
-        .filter $ fn (x)
-          = 0 $ &number:rem x 2
-        .map double
-        .fold 0 &+
-    fact $ fn (n)
-      fn-type $ Fn Number $ -> Number
-      loop
-          k n
-          acc 1
-        if (<= k 1) acc $ recur (&- k 1) (&* acc k)
+    double $ the (Fn Number (-> Number))
+      fn (x) (&* x 2)
+    sum-even $ the (Fn Number (-> Number))
+      fn (n)
+        -> (range n)
+          .filter $ fn (x)
+            = 0 $ &number:rem x 2
+          .map double
+          .fold 0 &+
+    fact $ the (Fn Number (-> Number))
+      fn (n)
+        loop
+            k n
+            acc 1
+          if (<= k 1) acc $ recur (&- k 1) (&* acc k)
   assert= 12 $ sum-even 6
   assert= 120 $ fact 5
 ```
@@ -70,7 +69,7 @@ let
 | --- | --- | --- |
 | 基础与精确宽度标量 | `Bool`、`Number`、`Int32`、`UInt16`、`Float64`、`String`、`Tag`、`Buffer`、`Unit` | 无返回值使用 `Unit`（值 `&unit`），缺失值使用 `Option T` |
 | 名义与复合容器 | `Endpoint`、`Option String`、`Result User String`、`List T`、`BufList T`、`Map Tag Number`、`Set Tag`、`Tuple Tag Number` | 名义类型统一在命名空间顶层以 `defstruct`、`defenum`、`defunion` 声明，使用直接构造器 |
-| 函数、泛型与 Trait 约束 | `Fn (List T) (Fn T (-> U)) (-> (List U)) (:generics T U) (:where (T ToString))` | 顶层定义写在 `:schema`，局部匿名函数使用 `fn-type`；可选尾参数声明为 `Option T` |
+| 函数、泛型与 Trait 约束 | `Fn (List T) (Fn T (-> U)) (-> (List U)) (:generics T U) (:where (T ToString))` | 顶层定义写在 `:schema`，局部闭包优先依赖双向推导，显式标注使用 `(the (Fn ...) $ fn ...)`（异步闭包可用 `(the Async $ fn () ...)`）；可选尾参数声明为 `Option T` |
 | 多态擦除与效应边界 | `(Dyn ToString)`、`Any`、`(:features :state :io :js-ffi :pass)`、`(:open :decode)` | 显式追踪可变状态、宿主 I/O、JS 互操作及受审开放解码边界 |
 
 ```cirru
@@ -82,11 +81,11 @@ defenum Health (:up Number) (:down String)
 let
     ep $ Endpoint :host |127.0.0.1 :token $ Some |secret
     ep2 $ struct-with ep (:port 443) (:tls? true)
-    check $ fn (h)
-      fn-type $ Fn Health $ -> (Result Number String)
-      match h
-        (:up latency) (Result :ok latency)
-        (:down reason) (Result :err reason)
+    check $ the (Fn Health (-> (Result Number String)))
+      fn (h)
+        match h
+          (:up latency) (Result :ok latency)
+          (:down reason) (Result :err reason)
   assert= 443 $ :port ep2
   assert= (Option :some |secret) (:token ep2)
   assert= 15 $ .unwrap-or
