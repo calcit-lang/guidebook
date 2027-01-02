@@ -19,9 +19,10 @@ calcit --script tool.cirru -- --help
 calcit -q eval 'assert= 3 (&+ 1 2)'
 calcit eval --dep ./ 'app.main/helper 42'
 
-# 严格静态检查与定义级 :tests 测试回放
+# 严格静态检查、Typed Core IR / JS 排查与定义级 :tests 测试回放
 calcit --check-only --all-defs --include-tests
 calcit --check-only --all-defs --root-cause-only --include-schemas
+calcit analyze typed-ir --def app.main/step --emit-js
 calcit test --require-match
 
 # 代码生成：Typed Core JS / Perceus WASM & WASI 0.3.1 Component
@@ -42,7 +43,7 @@ Markdown 代码块校验（`calcit docs check-md`）与模式说明见 [CLI Opti
 
 ## 2. 基础语法、泛型 `the`、解构、纯归约与尾递归
 
-`0.85.0` 统一了闭包与泛型标注 `(the (Fn ... (:generics ...)) $ fn ...)`，在 `let` / `fn` 中原生支持元组/列表 `([] ...)` 与结构体 `({} ...)` 解构，并提供编译期展开为尾递归的纯归约推导宏 `for-fold` 与 `for-list`：
+`0.85.0` 统一了闭包与泛型标注 `(the (Fn ... (:generics ...)) $ fn ...)`，在 `let` / `fn` 中原生支持元组/列表 `([] ...)` 与结构体 `({} ...)` 解构，并提供编译期展开为尾递归的纯归约推导宏 `for-fold` 与 `for-list`；单值分派（枚举、嵌套、`(:when guard)`、字面量）统一使用 `match`，`cond` 仅用于多谓词/区间布尔条件：
 
 ```cirru
 defstruct Point (:x Number) (:y Number)

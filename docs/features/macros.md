@@ -18,20 +18,20 @@ defmacro noted (x0 & xs)
 
 A normal way to use macro is to use `quasiquote` paired with `~x` and `~@xs` to insert one or a span of items. Also notice that `~x` is internally expanded to `(~ x)`, so you can also use `(~ x)` and `(~@ xs)` as well:
 
-```cirru
-defmacro if-not (condition true-branch ? false-branch)
-  quasiquote $ if ~condition ~false-branch ~true-branch
+```cirru.no-check
+defmacro unless (condition & body)
+  quasiquote $ if ~condition &unit (do ~@body)
 ```
 
 To create new variables inside macro definitions, use `(gensym)` or `(gensym |name)`:
 
-```cirru
-defmacro case (item default & patterns)
+```cirru.no-check
+defmacro double-eval-safe (expr)
   &let
     v (gensym |v)
     quasiquote
-      &let (~v ~item)
-        &case ~v ~default ~@patterns
+      &let (~v ~expr)
+        &+ ~v ~v
 ```
 
 For macros that need multiple fresh symbols, use `with-gensyms` from `calcit.core`:
@@ -59,10 +59,18 @@ defmacro assert-positive (x)
       ~x
 
 ; After expansion, type checking applies to generated code
+; :schema -> quote $ Fn Number (-> Number)
 defn process (n)
-  hint-fn $ {} (:args ([] :number))
   assert-positive n  ; Macro expands, then type-checked
 ```
+
+### Built-in Expressiveness Macros
+
+- **`let?` / `let-some?`**: Early-return pipelines for `Result<T, E>` and `Option<T>` (expand to Static Core `match` + `&let`).
+- **`for-fold` / `for-list`**: Pure tail-recursive reduction and list comprehensions with `(:range ...)`, sequence iteration, `:let`, `:when`, `:while`, and destructuring.
+- **`let` / `fn` destructuring**: Native `([] a b)` tuple/list and `({} field1 field2)` struct destructuring.
+- **`the`**: Unified value, closure `(the (Fn ...) $ fn ...)`, and async `(the Async $ fn () ...)` type annotation.
+- **`match` vs `cond`**: Use `match` for enum, nested, `(:when guard)`, and literal (`:tag`, `|str`, `number`, `bool`, `_`) dispatch; use `cond` only for multi-predicate/range boolean conditions.
 
 **Important**: Macro-generated functions (like loop's `f%`) are automatically excluded from certain static checks (e.g., recur arity) to avoid false positives. Functions with `%`, `$`, or `__` prefix are treated as compiler-generated.
 

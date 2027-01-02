@@ -60,16 +60,29 @@ if true
   , 2
 ```
 
-Useful in `cond`, `case`, `let` bindings:
+Useful in `cond`, `match`, `let` bindings:
 
 ```cirru
 let
     x (- 0 3)
-  ; cond tests conditions in sequence, returning first matching result
+  ; cond is for multi-predicate / range boolean conditions (must end with true)
   cond
     (&< x 0) |negative
     (&= x 0) |zero
     true |positive
+```
+
+For single-value branching (enum variants, nested patterns, `(:when guard)`, or literals like `:tag`, `|str`, `number`, `bool`, `_`), use `match` instead of `cond (= x ...)`:
+
+```cirru
+let
+    route $ the (Fn Tag (-> String))
+      fn (cmd)
+        match cmd
+          :ping |pong
+          :health |ok
+          _ |unknown
+  assert= |pong (route :ping)
 ```
 
 ### 5. Quasiquote, Unquote, Unquote-Splicing
@@ -116,7 +129,7 @@ LLMs often forget the `|` prefix. **Always** use `|` for string literals, even s
 - ❌ `let (x 1) x`
 - ✅ `let ((x 1)) x`
 - ✅ **Preferred**: Use multi-line for clarity:
-  ```cirru.no-run
+  ```cirru.no-check
   let
       x 1
       y 2
@@ -134,38 +147,31 @@ Calcit uses strict arity checking. Many core functions like `+`, `-`, `*`, `/` h
 Calcit **does not** support Clojure-style `(defn name [^Type arg] ...)`.
 
 - ❌ `defn add (a :number) ...`
-- ✅ Use function schema for parameter types (`:schema` on top-level defs, `hint-fn` for local `fn`).
-- ✅ Return types can be specified with `hint-fn` or a **trailing label** after parameters:
+- ✅ Top-level definitions declare `:schema` (`quote $ Fn Number (-> Number)`); callbacks rely on bidirectional inference; standalone local closures and async functions use `(the (Fn ...) $ fn ...)` / `(the Async $ fn () ...)`.
 
 ```cirru
 let
-  ; Local helper function
-    square $ defn square (n)
-      hint-fn $ {} (:args ([] :number)) (:return :number)
-      &* n n
-    ; Return type as trailing label
-    get-pi $ defn get-pi () :number
-      , 3.14159
-    ; Mixed style
-    add $ defn add (a b) :number
-      hint-fn $ {} (:args ([] :number :number))
-      + a b
-  [] (square 5) (get-pi) (add 3 4)
+    square $ the (Fn Number (-> Number))
+      fn (n) (&* n n)
+    get-pi $ the (Fn (-> Number))
+      fn () 3.14159
+    add $ the (Fn Number Number (-> Number))
+      fn (a b) (&+ a b)
+  assert= ([] 25 3.14159 7) ([] (square 5) (get-pi) (add 3 4))
 ```
 
-For namespace-level definitions, attach schema separately, for example:
+For namespace-level definitions, attach `:schema` separately (via `calcit edit schema`):
 
-```cirru
+```cirru.no-check
+; :schema -> quote $ Fn Number (-> Number)
 defn square (n)
   &* n n
-
-:: :fn $ {} (:args $ [] :number) (:return :number)
 ```
 
 ### 5. `$` and `,` Usage
 
 - Use `$` to avoid parentheses on the same line.
-- Use `,` to separate multiline pairs in `cond` or `case` if indentation alone feels ambiguous.
+- Use `,` to separate multiline pairs in `cond` or `match` if indentation alone feels ambiguous.
 
 ### 6. Common Patterns
 
@@ -193,13 +199,20 @@ if condition
   else-branch
 ```
 
-#### Multi-branch Cond
+#### Pattern Matching (`match`) & Multi-branch Cond (`cond`)
+
+Use `match` for enum, nested, `(:when guard)`, and literal (`:tag`, `|str`, `number`, `bool`, `_`) dispatch; reserve `cond` for multi-predicate or range boolean conditions:
 
 ```cirru.no-check
+match status
+  :ok |ready
+  :pending |wait
+  _ |unknown
+
 cond
-  (test1) result1
-  (test2) result2
-  true default-result
+  (>= score 90) :excellent
+  (>= score 60) :pass
+  true :retry
 ```
 
 ## JSON Format Rules

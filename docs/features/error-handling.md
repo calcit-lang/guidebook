@@ -1,118 +1,67 @@
 # Error Handling
 
-Calcit uses `try` / `raise` for exception-based error handling. Errors are string values (or tags) propagated up the call stack.
+Calcit models recoverable errors explicitly with `Result<T, E>`, `Option<T>`, `match`, and early-return `let?` / `let-some?` pipelines (user-side `try` was retired in `0.65.0`; JS host exceptions are caught at `:js-ffi` boundaries with `try-js`). `raise` is reserved for unrecoverable traps.
 
 ## Quick Recipes
 
-- **Catch Errors**: `try (risky-op) (fn (e) ...)`
-- **Throw String**: `raise |something-went-wrong`
-- **Throw Tag**: `raise :invalid-input`
-- **Match Error**: `if (= e :invalid-input) ...`
+- **Return Result**: `Result :ok value` / `Result :err |reason`
+- **Early-return Pipeline**: `let? ((x (step1)) (y (step2 x))) (Result :ok y)`
+- **Pattern Match**: `match res ((:ok v) ...) ((:err e) ...)`
+- **Unrecoverable Trap**: `raise |unreachable`
 
-## Basic `try` / `raise`
-
-`try` takes an expression body and a handler function. If the body raises an error, the handler receives the error message as a string:
+## Returning `Result` and Composing with `let?`
 
 ```cirru
 let
-    result $ try
-        raise |something-went-wrong
-      fn (e)
-        str-spaced |caught: e
-  println result
-  ; => caught: something-went-wrong
+    safe-div $ the (Fn Number Number (-> (Result Number String)))
+      fn (a b)
+        if (= b 0)
+          Result :err |division-by-zero
+          Result :ok (/ a b)
+    compute $ the (Fn Number Number (-> (Result Number String)))
+      fn (a b)
+        let?
+            q $ safe-div a b
+          Result :ok (&+ q 1)
+  assert= (Result :ok 6) (compute 10 2)
+  assert= (Result :err |division-by-zero) (compute 10 0)
 ```
 
-## Raising from a Function
+## Validating with `let?` Guards (`:when`)
 
 ```cirru
 let
-    safe-div $ fn (a b)
-      if (= b 0)
-        raise |division-by-zero
-        / a b
-    result $ try
-        safe-div 10 0
-      fn (e)
-        str-spaced |error: e
-  println result
-  ; => error: division-by-zero
+    validate-age $ the (Fn Number (-> (Result Number Tag)))
+      fn (n)
+        let?
+            :when (>= n 0) :negative-age
+            :when (<= n 150) :unrealistic-age
+          Result :ok n
+  assert= (Result :ok 25) (validate-age 25)
+  assert= (Result :err :negative-age) (validate-age -5)
+  assert= (Result :err :unrealistic-age) (validate-age 200)
 ```
 
-## Raising Tags as Error Codes
-
-Tags are a clean way to represent error categories:
-
-```cirru
-let
-    validate-age $ fn (n)
-      if (< n 0)
-        raise :negative-age
-        if (> n 150)
-          raise :unrealistic-age
-          n
-    result $ try
-        validate-age -5
-      fn (e)
-        str-spaced |validation-failed: e
-  println result
-  ; => validation-failed: :negative-age
-```
-
-## Silent Success vs Error Paths
-
-When an error is raised, execution jumps to the handler — intermediate values are not returned:
-
-```cirru
-let
-    might-fail $ fn (flag)
-      if flag (raise |early-exit) 42
-    a $ try (might-fail false) $ fn (e) -1
-    b $ try (might-fail true) $ fn (e) -1
-  println a
-  ; => 42
-  println b
-  ; => -1
-```
-
-## Nested `try`
-
-Inner `try` handlers can re-raise or recover selectively:
-
-```cirru.no-check
-try
-    try
-        risky-operation
-      fn (e)
-        if (= e :recoverable)
-          default-value
-          raise e
-  fn (outer-e)
-    log-error outer-e
-    nil
-```
-
-## Using Enums for Typed Results (Preferred Pattern)
+## Using Custom Enums for Typed Results
 
 Instead of exceptions, idiom Calcit code often uses a `Result` enum to represent success/failure without throwing:
 
 ```cirru
+defenum AppResult (:ok Number) (:err String)
+
 let
-    AppResult $ defenum AppResult (:ok :number) (:err :string)
-    safe-compute $ fn (x)
-      if (> x 0)
-        %:: AppResult :ok (* x 10)
-        %:: AppResult :err |negative-input
-    handle $ fn (r)
-      tag-match r
-        (:ok v)
-          str-spaced |result: v
-        (:err msg)
-          str-spaced |failed: msg
-  println $ handle (safe-compute 5)
-  ; => result: 50
-  println $ handle (safe-compute -1)
-  ; => failed: negative-input
+    safe-compute $ the (Fn Number (-> AppResult))
+      fn (x)
+        if (> x 0)
+          AppResult :ok (* x 10)
+          AppResult :err |negative-input
+    handle $ the (Fn AppResult (-> String))
+      fn (r)
+        match r
+          (:ok v) (str-spaced |result: v)
+          (:err msg) (str-spaced |failed: msg)
+  assert= "|result: 50" (handle (safe-compute 5))
+  assert= "|failed: negative-input" (handle (safe-compute -1))
 ```
 
 This pattern avoids exceptions entirely and keeps error handling explicit in the type system.

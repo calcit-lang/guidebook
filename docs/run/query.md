@@ -90,21 +90,18 @@ calcit query usages app.main/main!
 calcit query search "reload"
 ```
 
-## Runtime Code Inspection
+## Compile-Time Type & Field Inspection
 
-You can also use built-in functions to inspect live data and definitions:
+Use `calcit query type <Type>` to inspect methods and traits at compile time; in Calcit code, construct nominal structs directly and read fields via `(:field value)` or `let` `({} ...)` destructuring:
 
 ```cirru
+defstruct Point (:x Number) (:y Number)
+
 let
-    Point $ defstruct Point (:x :number) (:y :number)
-    p (%{} Point (:x 1) (:y 2))
-  do
-    ; Get all methods/traits implemented by a value
-    println $ &methods-of p
-    ; Get tag name of a record or enum
-    println $ &record:get-name p
-    ; Describe any value's internal type
-    println $ &inspect-type p
+    p $ Point :x 1 :y 2
+    ({} x y) p
+  assert= 1 x
+  assert= 2 y
 ```
 
 ### Getting Help

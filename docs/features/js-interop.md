@@ -18,9 +18,9 @@ do js/window.innerWidth
 
 ## Access properties
 
-Use `.-name` for property access:
+Declare a `defexternal` / `:external-object` trait for typed JS objects (see [Strong Typing & FFI](./strong-typing-and-ffi.md)); inside `:js-ffi` boundaries, `.-name` accesses typed external fields:
 
-```cirru.no-run
+```cirru.no-check
 let
     obj $ js-object (:name |Alice)
   .-name obj
@@ -32,9 +32,9 @@ Optional access is also supported with `.?-name`, which maps to optional chainin
 
 ## Call methods
 
-Use `.!name` for native JS method calls (object first, then args):
+Use `.!name` for native JS method calls on typed external objects (object first, then args):
 
-```cirru.no-run
+```cirru.no-check
 .!setItem js/localStorage |key |value
 ```
 
@@ -46,7 +46,7 @@ Optional method call is supported with `.?!name`.
 
 Use `js-array` for JavaScript arrays:
 
-```cirru.no-run
+```cirru.no-check
 let
     a $ js-array 1 2
   .!push a 3 4
@@ -71,18 +71,18 @@ Equivalent single-line form:
 js-object (:a 1) (:b 2)
 ```
 
-## Create instances with `new`
+## Create instances with `calcit.js/new`
 
-Use `new` with a constructor symbol:
+Use `calcit.js/new` with a constructor symbol:
 
-```cirru.no-run
-new js/Date
+```cirru.no-check
+calcit.js/new js/Date
 ```
 
 With arguments:
 
-```cirru.no-run
-new js/Array 3
+```cirru.no-check
+calcit.js/new js/Array 3
 ```
 
 ## Async interop patterns
@@ -91,15 +91,14 @@ Calcit provides async interop syntax for JS codegen.
 
 ### Mark async functions
 
-Use `hint-fn $ {} (:async true)` in function body when using `js-await`:
+Use `(the Async $ fn () ...)` (or `:schema` with `(:async)` on top-level `defn`) when using `js-await`:
 
 `js-await` should stay inside async-marked function bodies.
 
-```cirru.no-run
+```cirru.no-check
 let
-    fetch-data $ fn () nil
-  fn ()
-    hint-fn $ {} (:async true)
+    fetch-data $ fn () (new js/Promise $ fn (resolve _reject) (resolve |ok))
+  the Async $ fn ()
     js-await $ fetch-data
 ```
 
@@ -107,9 +106,8 @@ let
 
 Use `js-await` for Promise-like values:
 
-```cirru.no-run
-fn ()
-  hint-fn $ {} (:async true)
+```cirru.no-check
+the Async $ fn ()
   let
       p $ new js/Promise $ fn (resolve _reject)
         js/setTimeout
@@ -123,7 +121,7 @@ fn ()
 
 A common pattern is wrapping callback APIs with `new js/Promise`:
 
-```cirru.no-run
+```cirru.no-check
 defn timeout (ms)
   new js/Promise $ fn (resolve _reject)
     js/setTimeout resolve ms
@@ -131,12 +129,11 @@ defn timeout (ms)
 
 Then consume it inside async function:
 
-```cirru.no-run
+```cirru.no-check
 let
     timeout $ fn (ms) $ new js/Promise $ fn (resolve _reject)
       js/setTimeout resolve ms
-  fn ()
-    hint-fn $ {} (:async true)
+  the Async $ fn ()
     js-await $ timeout 200
 ```
 
@@ -144,11 +141,10 @@ let
 
 Use `js-for-await` with `js-await` for async iterables:
 
-```cirru.no-run
+```cirru.no-check
 let
-    gen $ fn () nil
-  fn ()
-    hint-fn $ {} (:async true)
+    gen $ fn () (js-array 1 2 3)
+  the Async $ fn ()
     js-await $ js-for-await (gen)
       fn (item)
         new js/Promise $ fn (resolve _reject)

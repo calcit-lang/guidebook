@@ -139,9 +139,11 @@ let
 ## Type Annotations
 
 ```cirru
-defn process-tags (tags)
-  hint-fn $ {} (:args ([] :set)) (:return :set)
-  &set:filter tags $ fn (t) (not= t :draft)
+let
+    process-tags $ the (Fn (Set Tag) (-> (Set Tag)))
+      fn (tags)
+        &set:filter tags $ fn (t) (not= t :draft)
+  assert= (#{} :ready) (process-tags (#{} :draft :ready))
 ```
 
 ## Performance Notes
